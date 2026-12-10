@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="CloudBill — AWS cloud cost intelligence, anomaly signals, and evidence-led optimization investigations.">
+  <title>CloudBill — AWS Cost Intelligence</title>
+  <style>
+    :root { color-scheme: dark; --bg:#08111f; --panel:#101d30; --muted:#a8b7ca; --text:#f3f7fc; --accent:#67e8c0; --line:#263851; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif; background:radial-gradient(ellipse at 80% 0%,#15314b 0,transparent 42%),var(--bg); color:var(--text); line-height:1.6; }
+    a { color:var(--accent); }
+    .wrap { width:min(1080px,calc(100% - 40px)); margin:auto; }
+    header { padding:26px 0; display:flex; justify-content:space-between; align-items:center; gap:18px; border-bottom:1px solid var(--line); }
+    .brand { font-weight:800; font-size:1.25rem; letter-spacing:.02em; }
+    nav { display:flex; gap:20px; flex-wrap:wrap; font-size:.92rem; }
+    .hero { padding:92px 0 72px; max-width:800px; }
+    .eyebrow { color:var(--accent); font-weight:700; letter-spacing:.12em; text-transform:uppercase; font-size:.78rem; }
+    h1 { font-size:clamp(2.5rem,7vw,5.2rem); line-height:1.02; margin:18px 0; letter-spacing:-.055em; }
+    .lead { color:var(--muted); font-size:1.2rem; max-width:690px; }
+    .actions { display:flex; flex-wrap:wrap; gap:12px; margin-top:30px; }
+    .btn { display:inline-block; padding:12px 18px; border-radius:10px; text-decoration:none; font-weight:700; border:1px solid var(--line); }
+    .primary { color:#062016; background:var(--accent); border-color:var(--accent); }
+    section { padding:42px 0; }
+    h2 { font-size:1.8rem; margin:0 0 18px; letter-spacing:-.03em; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+    .card { background:linear-gradient(160deg,#13243a,var(--panel)); border:1px solid var(--line); border-radius:16px; padding:22px; }
+    .card h3 { margin:0 0 8px; }
+    .card p, .muted { color:var(--muted); margin:0; }
+    .notice { border-left:3px solid var(--accent); padding:14px 18px; background:#0d1b2c; color:var(--muted); border-radius:0 10px 10px 0; }
+    footer { border-top:1px solid var(--line); padding:26px 0 42px; color:var(--muted); font-size:.9rem; }
+    @media(max-width:600px){ header{align-items:flex-start; flex-direction:column;} .hero{padding:64px 0 44px;} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">☁ CloudBill</div>
+      <nav aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#architecture">How it works</a>
+        <a href="https://github.com/">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <div class="hero">
+        <div class="eyebrow">AWS FinOps · Cost intelligence</div>
+        <h1>Understand cloud spending.<br>Optimize with confidence.</h1>
+        <p class="lead">CloudBill brings AWS cost visibility, anomaly signals, and evidence-led optimization investigations into one multi-tenant workspace.</p>
+        <div class="actions">
+          <a class="btn primary" href="#features">Explore capabilities</a>
+          <a class="btn" href="https://github.com/">Source repository</a>
+        </div>
+      </div>
+      <section id="features">
+        <h2>Built for trustworthy FinOps</h2>
+        <div class="grid">
+          <article class="card"><h3>Cost visibility</h3><p>Sync AWS Cost Explorer data on demand and explore spending across supported dimensions.</p></article>
+          <article class="card"><h3>Anomaly signals</h3><p>Surface unusual service-level changes when synchronized history provides sufficient coverage.</p></article>
+          <article class="card"><h3>Evidence-led reviews</h3><p>Turn spending patterns into investigation tasks without claiming unverified savings.</p></article>
+          <article class="card"><h3>AI explanations</h3><p>Optionally use Amazon Bedrock for qualitative explanations grounded in backend-calculated facts.</p></article>
+        </div>
+      </section>
+      <section id="architecture">
+        <h2>Designed around least privilege</h2>
+        <p class="muted">CloudBill connects through customer-managed read-only IAM roles, unique External IDs, and server-side AWS STS role assumption. Billing data is scoped to organization membership. Optional CloudWatch checks provide additional EC2 and RDS utilization evidence.</p>
+      </section>
+      <section>
+        <div class="notice"><strong>Project status:</strong> CloudBill is an MVP under active development. This GitHub Pages site is a static project page, not the interactive Next.js application. Scheduled sync, CUR/Data Exports ingestion, and production hardening remain future work.</div>
+      </section>
+    </main>
+    <footer>CloudBill · AWS Cloud Cost Intelligence & Optimization Platform · MVP / development project</footer>
+  </div>
+</body>
+</html>

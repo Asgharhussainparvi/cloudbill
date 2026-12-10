@@ -11,3 +11,20 @@
 ## Current release gate
 
 This repository is a development MVP, not a production deployment. Authentication, organization membership authorization, encrypted External ID storage, AWS STS verification, on-demand Cost Explorer sync, and tenant-scoped cost reads are implemented. Scheduled sync, CUR/Data Exports, persistent AI chat history, email verification, MFA, invitations, complete dashboard workflows, end-to-end tests, and CI/CD remain release blockers. Bedrock explanations are implemented but require `bedrock:InvokeModel` permission for the configured model. No live AWS connection or billing sync is claimed from this code-only implementation.
+
+## GitHub Pages project site
+
+The repository includes a static landing page under `docs/` and a Pages workflow under `.github/workflows/pages.yml`. After the repository is created and pushed:
+
+1. Open **Settings → Pages** in the GitHub repository.
+2. Set the build/deployment source to **GitHub Actions** if it is not selected automatically.
+3. Push a change to `main` (or manually run the Pages workflow).
+4. GitHub will publish the static page at the repository's Pages URL.
+
+For the special root URL `https://<username>.github.io/`, the repository itself must be named `<username>.github.io`. A normal project repository receives a project URL such as `https://<username>.github.io/<repository>/`.
+
+GitHub Pages is static hosting. It cannot run the Next.js server routes, Prisma, PostgreSQL, AWS STS, Cost Explorer calls, or Bedrock requests. Deploy the interactive application separately to a server-capable host and configure its database and secrets there.
+
+## CI workflow
+
+The included GitHub Actions workflow runs dependency installation, Prisma Client generation, lint, TypeScript checking, tests, and a production build. The first successful workflow run is the point at which these checks can be reported as passing. This preparation run could not complete `npm ci` because the package registry request timed out.

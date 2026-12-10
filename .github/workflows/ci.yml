@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: postgresql://cloudbill:cloudbill@localhost:5432/cloudbill?schema=public
+      AUTH_SECRET: ci-only-placeholder-secret-change-before-deployment
+      APP_ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      AUTH_URL: http://localhost:3000
+      AUTH_TRUST_HOST: "true"
+      AWS_REGION: us-east-1
+      BEDROCK_REGION: us-east-1
+      BEDROCK_MODEL_ID: amazon.nova-lite-v1:0
+      RESEND_API_KEY: re_ci-placeholder
+      EMAIL_FROM: CloudBill <ci@example.invalid>
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate Prisma Client
+        run: npx prisma generate
+      - name: Lint
+        run: npm run lint
+      - name: Type check
+        run: npm run typecheck
+      - name: Unit and API tests
+        run: npm test
+      - name: Production build
+        run: npm run build

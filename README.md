@@ -1,139 +1,154 @@
 # CloudBill
 
-**Understand Your AWS Spending. Optimize Every Dollar.**
+**AWS Cloud Cost Intelligence & Optimization Platform**
 
-CloudBill is a multi-tenant AWS FinOps SaaS foundation. This greenfield starter includes a polished responsive dashboard shell, tenant-aware PostgreSQL/Prisma schema, deterministic billing utilities, validated server-side AWS role verification foundation, and documentation. It intentionally does not fabricate billing numbers or claim a live AWS connection before one has been configured and verified.
+> Understand cloud spending. Detect anomalies. Optimize with confidence.
 
-## Current implementation status
+CloudBill is a multi-tenant FinOps application that helps teams inspect AWS costs, understand spending changes, and investigate potential optimization opportunities. It connects to customer AWS accounts through read-only cross-account IAM roles, retrieves billing data through AWS Cost Explorer, and keeps AWS credentials on the server side.
 
-- [x] Responsive dashboard shell and empty/synchronization states
-- [x] PostgreSQL schema for users, organizations, RBAC memberships, AWS accounts, sync runs, cost records, and audit events
-- [x] Deterministic cost aggregation, period comparison, simple anomaly thresholding, and linear month projection utilities
-- [x] Zod validation for AWS account ID, role ARN, and External ID
-- [x] Server-side AWS STS AssumeRole verification foundation and account identity check
-- [x] Automated unit tests for core billing calculations
-- [x] Auth.js credentials authentication, secure password hashing, signed sessions, and enforced organization membership checks
-- [x] Persisted External ID challenge lifecycle with SHA-256 verification and AES-256-GCM encrypted storage
-- [x] AWS account management screen for connection challenge, verification, status, revocation, and sync
-- [x] Authenticated on-demand Cost Explorer sync with pagination, tenant-scoped persistence, and decimal-safe aggregation
-- [ ] Scheduled Cost Explorer sync worker and CUR/Data Exports ingestion
-- [x] Bedrock-backed billing explanations with server-calculated facts and numeric-claim validation
-- [x] On-demand CloudWatch EC2 CPU, network, EBS I/O, status-check, and optional CloudWatch Agent memory/filesystem evidence (limited to a selected region, 25 running instances, and read-only investigation flags)
-- [ ] Memory/disk/network-aware rightsizing, predictive anomaly/forecast models
-- [ ] Complete Cost Explorer filters, reporting exports, team workflows, and end-to-end tests
+CloudBill is an **MVP / development project**, not a production-ready managed SaaS. It does not automatically change customer infrastructure, and it does not claim savings from billing data alone.
 
-Authentication, membership authorization, and the AWS connection challenge/verification API are now implemented. The complete SaaS is still not production-ready: scheduled billing synchronization, email verification, MFA, and several workflows remain release gates. See `AWS_SETUP.md` and `ARCHITECTURE.md`.
+## What is implemented
+
+- **Multi-tenant foundation:** PostgreSQL + Prisma data model for users, organizations, memberships, AWS accounts, billing records, sync runs, and audit events.
+- **Authentication and authorization:** Auth.js credentials sign-in, password hashing, registration, organization onboarding, role-based membership checks, rate limiting, and password recovery.
+- **AWS account connection:** one-time External ID challenge, encrypted External ID storage, STS AssumeRole verification, AWS account identity check, connection revocation, and audit events.
+- **Billing ingestion:** authenticated, on-demand AWS Cost Explorer sync with pagination and persisted daily cost data.
+- **Cost analysis:** tenant-scoped cost APIs, service/region/usage-type/linked-account dimensions, anomaly detection, month-end projection, and CSV exports.
+- **Evidence-led investigations:** cost-pattern recommendations are investigation tasks; estimated savings remain unset unless stronger resource-level evidence exists.
+- **Utilization inspection:** optional, on-demand read-only EC2 and RDS CloudWatch checks. EC2 checks can include CloudWatch Agent memory/filesystem metrics when configured.
+- **AI explanations:** optional Amazon Bedrock assistant that receives minimized billing aggregates; exact financial values are calculated by the application, not invented by the model.
+- **Security-oriented defaults:** server-side AWS calls, short-lived STS credentials, tenant-scoped data access, no-store responses for sensitive APIs, rate limits, and formula-safe CSV output.
+
+## Current limitations
+
+This repository should be presented as an MVP. The following are not implemented or not complete:
+
+- Scheduled/background billing synchronization.
+- Cost and Usage Reports (CUR) / Data Exports ingestion.
+- Full resource-level cost attribution and broad rightsizing automation.
+- Automated infrastructure changes (CloudBill is read-only).
+- Persistent AI conversation history.
+- Complete organization invitations, switching, and membership administration.
+- Full end-to-end production validation and a managed production key-rotation lifecycle.
+- A hosted live demo is not included in this source archive.
+
+An anomaly or forecast is shown only when the relevant synchronized data coverage is available. Cost-only recommendations are prompts to investigate, not proof that a resource is idle or that a particular amount can be saved.
+
+## Technology
+
+- Next.js 15 App Router, React 19, TypeScript
+- Auth.js v5, Prisma 6, PostgreSQL
+- AWS SDK for JavaScript: STS, Cost Explorer, CloudWatch, EC2, RDS, Bedrock Runtime
+- Zod, Vitest, ESLint
+
+## Architecture at a glance
+
+1. A user signs in and is authorized through a persisted organization membership.
+2. An Owner/Admin registers an AWS account and receives a one-time External ID challenge.
+3. The customer configures a read-only IAM role trust policy using that External ID.
+4. CloudBill assumes the role server-side through AWS STS and verifies the target account identity and Cost Explorer access.
+5. An authorized user starts an on-demand Cost Explorer sync. CloudBill persists normalized daily billing rows under the authorized organization.
+6. Dashboard analytics and investigation recommendations use stored billing records. Optional CloudWatch checks add utilization evidence.
+7. If configured, Amazon Bedrock receives minimized, server-calculated billing aggregates and produces qualitative explanations.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md), [AWS_SETUP.md](AWS_SETUP.md), and [API.md](API.md).
 
 ## Requirements
 
-- Node.js 20+
-- PostgreSQL 15+
-- An AWS account for live integration (not needed for unit tests)
+- Node.js 20 or newer
+- PostgreSQL 15 or newer
+- AWS account and read-only customer IAM role for live AWS integration
+- Optional: Amazon Bedrock model access
+- Optional: Resend account and verified sender domain for password recovery email
 
 ## Run locally
 
 ```bash
+git clone <your-repository-url>
+cd cloudbill
 cp .env.example .env
-npm install
-npx prisma migrate deploy
+npm ci
 npx prisma generate
+npx prisma migrate deploy
 npm run dev
 ```
 
-Open http://localhost:3000. The dashboard displays connection-needed states until a verified account and real billing synchronization exist.
+Open [http://localhost:3000](http://localhost:3000).
+
+Set `DATABASE_URL`, `AUTH_SECRET`, and `APP_ENCRYPTION_KEY` before running. `APP_ENCRYPTION_KEY` must be a base64-encoded 32-byte key. For local development, generate values with:
+
+```bash
+openssl rand -base64 32
+openssl rand -base64 32
+```
+
+Use the first output for `APP_ENCRYPTION_KEY` and the second for `AUTH_SECRET`. Never commit `.env`.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---:|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `AUTH_SECRET` | Yes | Auth.js signing/encryption secret |
+| `APP_ENCRYPTION_KEY` | Yes | Base64-encoded 32-byte key for encrypted connection metadata |
+| `AUTH_URL` | Yes for password recovery links | Public application URL |
+| `AUTH_TRUST_HOST` | Deployment-dependent | Auth.js trusted-host setting; only trust a controlled proxy |
+| `AWS_REGION` | For AWS integration | Default AWS region |
+| `BEDROCK_REGION` | Optional | Region for Amazon Bedrock |
+| `BEDROCK_MODEL_ID` | Optional | Bedrock model identifier |
+| `RESEND_API_KEY` | Optional | Transactional email API key |
+| `EMAIL_FROM` | Optional | Verified sender identity for password recovery |
+
+The runtime should use an attached IAM role / AWS credential provider chain. Do not put platform AWS access keys in browser code or commit them to source control. Production secrets belong in the hosting provider's secret manager.
+
+## Database migrations
+
+Apply committed migrations before starting the app:
+
+```bash
+npx prisma migrate deploy
+npx prisma generate
+```
+
+The current migration set includes the initial schema, Cost Explorer dimension persistence, and password recovery.
 
 ## Quality checks
 
-Unit/integration tests are authored but were not executable in this environment because package installation could not complete (the npm registry request timed out). Run the checks below after dependencies are installed; a successful typecheck, test run, or production build has not yet been established.
-
 ```bash
+npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
 
-## Security principles
+The test suites are included in the repository. **They have not been verified in this preparation run**: dependency installation timed out while attempting to reach the npm registry. Do not claim that CI or a production build passed until those commands complete successfully in a network-enabled environment.
 
-Never put AWS credentials in browser code. Prefer cross-account IAM roles with unique External IDs and short-lived STS sessions. Use read-only permissions. Treat all billing/resource metadata as untrusted. Scope every database query by the authenticated organization. Do not represent potential savings as realized savings.
+## AWS setup
 
-## Added billing integration foundations
+Follow [AWS_SETUP.md](AWS_SETUP.md) for the customer-side IAM trust relationship, External ID flow, required read-only permissions, and optional CloudWatch / Bedrock permissions.
 
-- `lib/cost-explorer.ts` implements validated Cost Explorer reads with pagination and explicit cost metric labels (`UnblendedCost`, `BlendedCost`, `AmortizedCost`, `NetAmortizedCost`).
-- `lib/aws.ts` separates STS role assumption from Cost Explorer permission verification and keeps temporary credentials in server memory only.
-- `lib/recommendations.ts` generates cost-backed investigation tasks. It never claims that billing alone proves idleness or calculates unsupported savings.
-- `GET /api/costs` requires organization membership and returns only persisted billing records. `POST /api/aws/verify` requires Owner/Admin membership and validates the one-time External ID challenge before contacting AWS; `POST /api/aws/sync` retrieves and persists actual daily service costs.
-- Additional tests cover Cost Explorer query validation and evidence-based recommendation behavior.
+CloudBill does not request long-lived customer AWS access keys. The platform runtime role must be narrowly authorized to assume approved customer roles. Customer-side permissions should be limited to the features they enable.
 
-The default billing sync covers the previous UTC month and current month-to-date, with an exclusive end date. The 366-day Cost Explorer query ceiling is an application guardrail, not an AWS service limit. Cost Explorer dates use an inclusive start and exclusive end.
+## Documentation
 
-## Authentication and tenant onboarding
+- [Architecture](ARCHITECTURE.md)
+- [API reference and implementation status](API.md)
+- [AWS account setup](AWS_SETUP.md)
+- [Deployment guide](DEPLOYMENT.md)
+- [Security notes](SECURITY.md)
+- [Devpost submission draft](DEVPOST_SUBMISSION.md)
 
-Phase 3 now includes Auth.js v5 credentials authentication, bcrypt password hashing, an eight-hour JWT session, account registration, workspace creation, database-backed request throttling, and membership-based organization authorization. The first member creating a workspace is assigned `OWNER`. External ID challenges expire after 24 hours. The dashboard route requires a valid session and redirects users without a workspace to onboarding.
+## Demo and project page
 
-Before starting, configure `AUTH_SECRET`, `APP_ENCRYPTION_KEY` (base64-encoded 32 random bytes), and `DATABASE_URL`. Apply the committed initial migration and generate Prisma Client:
+The static project page is in [`docs/index.html`](docs/index.html) and can be published with GitHub Pages using the included workflow. GitHub Pages hosts this static landing page only; it does **not** host the Next.js API, database, AWS integrations, or Bedrock backend.
 
-```bash
-npm install
-npx prisma migrate deploy
-npx prisma generate
-npm run dev
-```
+For an interactive demo, deploy the Next.js app to a server-capable host (for example, Vercel) and provision PostgreSQL, environment secrets, and AWS IAM roles. No live application URL is claimed by this repository.
 
-Create an account at `/register`, sign in at `/login`, and create the first workspace at `/onboarding`. Organization and AWS account APIs resolve the signed-in user from the server session and check the persisted `Membership` row. Never trust an organization ID supplied by the browser without this membership check.
+## Security disclosure
 
-### AWS account connection API
+If you discover a security issue, do not post credentials or exploit details in a public issue. Contact the repository maintainer privately. Never upload or commit `.env`, AWS credentials, Resend tokens, database passwords, private keys, or production secrets.
 
-1. `POST /api/aws/connections` with `{ "organizationId": "…", "accountId": "123456789012", "roleArn": "arn:aws:iam::123456789012:role/…" }` as an Owner/Admin. It returns a one-time External ID. Copy it immediately.
-2. Configure the customer IAM role trust relationship using the returned External ID and the CloudBill platform principal described in `AWS_SETUP.md`.
-3. `POST /api/aws/verify` with `{ "organizationId": "…", "accountId": "123456789012", "externalId": "…" }`. CloudBill assumes the role and makes a read-only Cost Explorer request before marking the connection active.
-4. `GET /api/aws/connections?organizationId=…` lists tenant-scoped connection metadata. `DELETE /api/aws/connections` with the organization and account ID marks the connection revoked.
+## Project status
 
-External IDs are stored as a SHA-256 verification hash and AES-256-GCM encrypted ciphertext; plaintext is returned only when the challenge is created. The encryption key is not stored in the database. Temporary AWS credentials are never persisted. `GET /api/costs?organizationId=…` returns persisted Cost Explorer records; `POST /api/aws/sync` performs an authenticated on-demand daily service-cost sync. A scheduled background worker is still not implemented.
-
-### Bedrock assistant
-
-`/ai-assistant` calls `POST /api/ai/chat`. CloudBill calculates exact period totals and service changes with Prisma Decimal; Bedrock receives only minimized billing aggregates and returns qualitative explanation text. The model response is schema-validated and rejected if it contains standalone numeric claims. Configure `BEDROCK_REGION`, `BEDROCK_MODEL_ID`, and `bedrock:InvokeModel` on the runtime IAM role. Conversation history is not persisted yet.
-
-### Release gates still open
-
-- Configure email verification, password reset, MFA/passkeys, and an abuse-monitoring workflow before broad public signup.
-- Configure a trusted reverse proxy to overwrite `X-Real-IP`/`X-Forwarded-For`; the Postgres-backed fixed-window limiter hashes the identity and is shared across instances.
-- Add organization invitations, organization switching, membership management, and a guided multi-step AWS IAM setup flow.
-- Implement the scheduled Cost Explorer synchronization worker, data-source abstraction for CUR/Data Exports, and further stored billing analytics.
-- Complete chat history persistence, anomaly detection, forecasting, CloudWatch evidence, report exports, and end-to-end tests.
-
-
-## Analytics milestone
-
-CloudBill now exposes `/api/analytics` for tenant-scoped anomaly detection and month-end forecasting. Both features are computed from persisted Cost Explorer data. Forecasts are withheld until all selected accounts have a successful current-month sync and at least three days of observed data. Anomaly detection is withheld until every selected account has a successful sync covering the prior 28 days; service spikes require at least 14 prior observations and a material increase. Forecasts are estimates with a volatility interval, not guaranteed bills.
-
-### CSV billing exports
-
-The overview's **Export CSV** action downloads stored daily service-level Cost Explorer records for the selected period and optional AWS account. Exports are tenant-authorized, end-date-exclusive, capped at 50,000 rows, and protected against spreadsheet formula injection. This export reflects the records already synchronized into CloudBill; it does not trigger a new AWS query.
-
-### Evidence-based investigation recommendations
-
-The Recommendations view now turns synchronized service-level cost patterns into read-only investigation tasks (for example, rising EC2, EBS, NAT Gateway, S3, or RDS spend). It compares the current month-to-date with the same elapsed days in the prior month and requires complete sync coverage for both periods across the selected accounts. Billing data alone does not prove idle capacity, so monthly savings remain unestimated and every recommendation includes a validation-oriented next step and risk note.
-
-
-### Cost Explorer dimensions
-
-Cost Explorer sync can persist SERVICE, REGION, USAGE_TYPE, and LINKED_ACCOUNT groups independently. Use the dimension selector on the AWS Accounts page to sync each view, then explore the saved data in Cost Explorer. Dimension sync coverage is tracked separately and cannot satisfy service analytics coverage. CSV export supports the selected dimension.
-
-
-### Read-only EC2 utilization checks
-
-The Recommendations view can inspect a selected connected AWS account and region using EC2 inventory and 14 days of CloudWatch CPU, network, EBS read/write, and status-check metrics. Low average/peak CPU is labeled only as an investigation lead and requires at least 168 hourly CPU datapoints. Network and EBS values are hourly sums averaged over available datapoints; unavailable data is not treated as zero. Standard EC2 metrics do not include guest memory or filesystem utilization. When the CloudWatch Agent is configured to publish `CWAgent` `mem_used_percent` and `disk_used_percent` metrics with an `InstanceId` dimension, CloudBill discovers and displays those series; missing agent metrics remain unavailable. Memory evidence summarizes up to three discovered dimension series, and disk evidence summarizes up to 10 filesystem series. The check does not claim an instance is idle, estimate savings, or modify resources. Add `ec2:DescribeInstances`, `cloudwatch:GetMetricStatistics`, and `cloudwatch:ListMetrics` to the customer role only if this optional feature is enabled; details and limitations are in `AWS_SETUP.md`.
-
-### Read-only RDS utilization checks
-
-The Recommendations workspace also supports on-demand RDS inspection for a selected connected account and region. It reads 14 days of hourly CPU, database connections, free storage, freeable memory, read/write IOPS, and read/write latency, capped at 25 DB instances. Low-activity labeling requires sufficient paired CPU/connection history and conservative thresholds; it is an investigation lead, not proof of idleness or guaranteed savings. Missing metrics remain unavailable, no raw telemetry is persisted, and no database resources are modified. Enable only with the optional `rds:DescribeDBInstances` and `cloudwatch:GetMetricStatistics` customer-role permissions documented in `AWS_SETUP.md`.
-
-
-### AWS adapter reliability tests
-
-EC2, RDS, and CloudWatch SDK clients explicitly use four total attempts under the AWS SDK standard retry strategy, allowing retryable throttling and transient service errors to be retried by the SDK. Mocked adapter tests cover EC2 and RDS inventory pagination, region/namespace-scoped metric requests, unavailable-metric handling, and the configured retry budget. These tests do not simulate the AWS SDK's internal retry middleware or replace live-account verification.
-
-### Password recovery email
-
-Password recovery uses Resend. Configure `RESEND_API_KEY`, `EMAIL_FROM` with a verified sender, and `AUTH_URL` in the deployment environment. Apply database migrations with `npm run db:deploy` before deploying. Reset links expire after 30 minutes; changing a password invalidates existing application sessions on their next Auth.js session check.
+CloudBill is under active development. Features and deployment instructions may change. Review the release gates in [DEPLOYMENT.md](DEPLOYMENT.md) before using it with real customer data.
