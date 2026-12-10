@@ -1,0 +1,209 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OrgRole {
+  OWNER
+  ADMIN
+  ANALYST
+  VIEWER
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACTIVE
+  ERROR
+  REVOKED
+}
+
+enum BillingSource {
+  COST_EXPLORER
+  CUR
+  DATA_EXPORT
+}
+
+model User {
+  id            String       @id @default(cuid())
+  name          String?
+  email         String       @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  passwordChangedAt DateTime?
+  passwordResetTokens PasswordResetToken[]
+  accounts      Account[]
+  sessions      Session[]
+  authenticators Authenticator[]
+  memberships   Membership[]
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  @@unique([identifier, token])
+}
+
+model Organization {
+  id          String        @id @default(cuid())
+  name        String
+  slug        String        @unique
+  memberships Membership[]
+  awsAccounts AwsAccount[]
+  auditLogs   AuditLog[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+}
+
+model Membership {
+  id             String       @id @default(cuid())
+  userId         String
+  organizationId String
+  role           OrgRole      @default(VIEWER)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  @@unique([userId, organizationId])
+  @@index([organizationId, role])
+}
+
+model AwsAccount {
+  id             String           @id @default(cuid())
+  organizationId String
+  awsAccountId   String
+  roleArn        String
+  externalIdHash String
+  externalIdEncrypted String
+  externalIdExpiresAt DateTime?
+  status         ConnectionStatus @default(PENDING)
+  lastVerifiedAt DateTime?
+  lastSyncedAt   DateTime?
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  syncRuns       SyncRun[]
+  costs          CostRecord[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  @@unique([organizationId, awsAccountId])
+  @@index([organizationId, status])
+}
+
+model SyncRun {
+  id           String       @id @default(cuid())
+  awsAccountId String
+  status       String
+  source       BillingSource
+  periodStart  DateTime?
+  periodEnd    DateTime?
+  metric       String?
+  groupBy      String       @default("SERVICE")
+  startedAt    DateTime     @default(now())
+  finishedAt   DateTime?
+  detail       String?
+  account      AwsAccount   @relation(fields: [awsAccountId], references: [id], onDelete: Cascade)
+  @@index([awsAccountId, startedAt])
+  @@index([awsAccountId, metric, status, periodStart, periodEnd], map: "SyncRun_period_coverage_idx")
+  @@index([awsAccountId, groupBy, metric, status, periodStart, periodEnd], map: "SyncRun_dimension_coverage_idx")
+}
+
+model CostRecord {
+  id           String     @id @default(cuid())
+  awsAccountId String
+  periodStart  DateTime
+  periodEnd    DateTime
+  service      String
+  dimensionType String    @default("SERVICE")
+  dimensionValue String   @default("Unknown")
+  region       String?
+  usageType    String?
+  linkedAccount String?
+  metric       String
+  amount       Decimal    @db.Decimal(20, 8)
+  currency     String     @default("USD")
+  account      AwsAccount @relation(fields: [awsAccountId], references: [id], onDelete: Cascade)
+  @@index([awsAccountId, periodStart, service])
+  @@index([awsAccountId, dimensionType, periodStart])
+  @@unique([awsAccountId, periodStart, periodEnd, dimensionType, dimensionValue, metric], map: "CostRecord_dimension_key")
+}
+
+model AuditLog {
+  id             String       @id @default(cuid())
+  organizationId String
+  actorUserId    String?
+  action         String
+  targetType     String
+  targetId       String?
+  metadata       Json?
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt      DateTime     @default(now())
+  @@index([organizationId, createdAt])
+  @@index([actorUserId, createdAt])
+}
+
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int      @default(0)
+  resetAt   DateTime
+  updatedAt DateTime @updatedAt
+  @@index([resetAt])
+}
+
+
+model Authenticator {
+  credentialID         String  @unique
+  userId               String
+  providerAccountId    String
+  credentialPublicKey  String
+  counter              Int
+  credentialDeviceType String
+  credentialBackedUp   Boolean
+  transports           String?
+  user                 User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([userId, credentialID])
+  @@index([userId])
+}
+
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, expiresAt])
+}

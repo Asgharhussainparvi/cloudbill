@@ -1,0 +1,8 @@
+'use client';
+import { FormEvent, useState } from 'react';
+import Link from 'next/link';
+export default function ResetPasswordPage() {
+  const [message, setMessage] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(''); setMessage(''); const form = new FormData(event.currentTarget); const token = new URLSearchParams(window.location.search).get('token'); try { const response = await fetch('/api/auth/password-reset/confirm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, password: form.get('password') }) }); const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Unable to reset password.'); setMessage(data.message); } catch (err) { setError(err instanceof Error ? err.message : 'Unable to reset password.'); } finally { setBusy(false); } }
+  return <main className="auth-page"><form className="auth-card" onSubmit={submit}><div className="auth-brand">☁ cloud<span>bill</span></div><h1>Choose a new password</h1><p>Use at least 12 characters, including uppercase, lowercase, and a number.</p><label>New password<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}/></label>{error&&<div className="auth-error" role="alert">{error}</div>}{message&&<div role="status">{message} <Link href="/login">Sign in</Link></div>}<button disabled={busy}>{busy?'Updating…':'Update password'}</button><small><Link href="/login">Back to sign in</Link></small></form></main>;
+}

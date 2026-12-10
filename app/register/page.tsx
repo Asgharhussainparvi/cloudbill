@@ -1,0 +1,9 @@
+'use client';
+import { FormEvent, useState } from 'react';
+import { signIn } from 'next-auth/react';
+import Link from 'next/link';
+export default function RegisterPage() {
+  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); setBusy(true); setError(''); const form = new FormData(event.currentTarget); const response = await fetch('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: form.get('name'), email: form.get('email'), password: form.get('password') }) }); const body = await response.json().catch(() => ({})); if (!response.ok) { setError(body.error ?? 'Could not create your account.'); setBusy(false); return; } const result = await signIn('credentials', { email: form.get('email'), password: form.get('password'), redirect: false, redirectTo: '/onboarding' }); setBusy(false); if (result?.error) setError('Account created. Please sign in.'); else window.location.assign('/onboarding'); }
+  return <main className="auth-page"><form className="auth-card" onSubmit={submit}><div className="auth-brand">☁ cloud<span>bill</span></div><h1>Create your account</h1><p>Start understanding your cloud spending.</p><label>Full name<input name="name" autoComplete="name" required minLength={2} maxLength={80}/></label><label>Email<input name="email" type="email" autoComplete="email" required maxLength={254}/></label><label>Password<input name="password" type="password" autoComplete="new-password" required minLength={12} maxLength={72}/></label><small>Use at least 12+ characters (maximum 72 UTF-8 bytes), including uppercase, lowercase, and a number.</small>{error&&<div className="auth-error" role="alert">{error}</div>}<button disabled={busy}>{busy?'Creating account…':'Create account'}</button><small>Already registered? <Link href="/login">Sign in</Link></small></form></main>;
+}
